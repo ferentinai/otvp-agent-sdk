@@ -1,8 +1,9 @@
 """Tests for claims, trust envelopes, scoring, and end-to-end verification."""
 import json
 
-from otvp_agent import Agent
+from otvp_agent import Agent, KeyPair
 from otvp_agent.claims import ClaimResult, ClaimScope
+from otvp_agent.crypto.keys import verify_json
 from otvp_agent.envelope import TrustLevel
 
 
@@ -67,3 +68,45 @@ def test_claim_result_enum_values():
     assert ClaimResult.SATISFIED.value == "SATISFIED"
     assert ClaimResult.PARTIAL.value == "PARTIAL"
     assert ClaimResult.INDETERMINATE.value == "INDETERMINATE"
+
+
+# ── Third-party verifiability (embedded public key) ────────────────────
+
+def test_envelope_embeds_public_key_and_kid(agent: Agent):
+    env = agent.build_envelope(claims=[_claim(agent)], subject="killswitch-advisory")
+    assert env.public_key_b64 == agent.key_pair.public_key_b64()
+    assert env.kid == agent.key_pair.key_id()
+
+
+def test_envelope_self_verifies_against_embedded_key(agent: Agent):
+    env = agent.build_envelope(claims=[_claim(agent)], subject="killswitch-advisory")
+    # verify() uses ONLY the embedded key — no access to the agent's private key.
+    assert env.verify() is True
+
+
+def test_third_party_can_verify_from_json_alone(agent: Agent):
+    # Simulate a relying party: reparse the JSON and verify the signature using
+    # only the embedded public key and the canonical signable payload.
+    env = agent.build_envelope(claims=[_claim(agent)], subject="killswitch-advisory")
+    d = json.loads(env.to_json())
+    signature = d.pop("signature")
+    pub = d["signer"]["public_key_b64"]
+    assert verify_json(pub, signature, d) is True
+
+
+def test_envelope_verify_fails_if_public_key_swapped(agent: Agent):
+    env = agent.build_envelope(claims=[_claim(agent)], subject="killswitch-advisory")
+    env.public_key_b64 = KeyPair.generate().public_key_b64()  # attacker swaps key
+    assert env.verify() is False
+
+
+def test_envelope_verify_fails_on_claim_tamper(agent: Agent):
+    env = agent.build_envelope(claims=[_claim(agent)], subject="killswitch-advisory")
+    env.claims[0].confidence = 0.0  # tamper a claim after signing
+    assert env.verify() is False
+
+
+def test_unsigned_envelope_does_not_verify(agent: Agent):
+    env = agent.build_envelope(claims=[_claim(agent)], subject="killswitch-advisory")
+    env.signature = None
+    assert env.verify() is False

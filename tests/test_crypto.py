@@ -1,5 +1,6 @@
 """Tests for Ed25519 keypair signing/verification (otvp_agent.crypto.keys)."""
 from otvp_agent import KeyPair
+from otvp_agent.crypto.keys import verify_signature, verify_json as verify_json_pub
 
 
 def test_sign_verify_roundtrip(keypair: KeyPair):
@@ -67,3 +68,57 @@ def test_fingerprint_is_deterministic_and_distinct(keypair: KeyPair):
 def test_dns_txt_record_contains_kid(keypair: KeyPair):
     record = keypair.dns_txt_record(kid="key-2026")
     assert "key-2026" in record
+
+
+def test_key_id_is_stable_and_short(keypair: KeyPair):
+    assert keypair.key_id() == keypair.public_key_fingerprint()[:16]
+    assert len(keypair.key_id()) == 16
+
+
+# ── Standalone (third-party) verification ──────────────────────────────
+
+def test_verify_signature_with_public_key_only(keypair: KeyPair):
+    data = b"envelope bytes"
+    sig = keypair.sign(data)
+    # A relying party verifies from the public key alone — no private key.
+    assert verify_signature(keypair.public_key_b64(), sig, data) is True
+    assert verify_signature(KeyPair.generate().public_key_b64(), sig, data) is False
+
+
+def test_verify_json_public(keypair: KeyPair):
+    obj = {"result": "SATISFIED"}
+    sig = keypair.sign_json(obj)
+    assert verify_json_pub(keypair.public_key_b64(), sig, obj) is True
+
+
+def test_verify_signature_handles_garbage():
+    assert verify_signature("bad!!", "bad!!", b"x") is False
+
+
+# ── Persistence: load_or_generate / default ────────────────────────────
+
+def test_load_or_generate_creates_then_reloads(tmp_path):
+    priv = tmp_path / "k.pem"
+    pub = tmp_path / "k.pub.pem"
+    kp1 = KeyPair.load_or_generate(priv, pub)
+    assert priv.exists() and pub.exists()
+    # Second call must reload the SAME key, not generate a new one.
+    kp2 = KeyPair.load_or_generate(priv, pub)
+    assert kp1.public_key_b64() == kp2.public_key_b64()
+
+
+def test_load_or_generate_private_key_is_not_world_readable(tmp_path):
+    import os
+    import stat
+    priv = tmp_path / "k.pem"
+    KeyPair.load_or_generate(priv, tmp_path / "k.pub.pem")
+    mode = stat.S_IMODE(os.stat(priv).st_mode)
+    assert mode & 0o077 == 0  # no group/other access
+
+
+def test_default_uses_env_key_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("OTVP_KEY_DIR", str(tmp_path))
+    kp1 = KeyPair.default()
+    assert (tmp_path / "signing_key.pem").exists()
+    kp2 = KeyPair.default()  # stable across calls
+    assert kp1.public_key_b64() == kp2.public_key_b64()

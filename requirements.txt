@@ -1,5 +1,4 @@
-cryptography>=41.0.0
-boto3>=1.28.0
-
-# Optional: Supabase agents (postgres connectivity)
-psycopg2-binary>=2.9.0
+# Dependency definitions are canonical in pyproject.toml.
+# This file is kept for `pip install -r requirements.txt` convenience and
+# installs the package itself (with the Supabase extra) in editable mode.
+-e .[supabase]

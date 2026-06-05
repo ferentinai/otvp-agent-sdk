@@ -1,7 +1,7 @@
 """Tests for the Merkle tree and inclusion proofs (otvp_agent.crypto.merkle)."""
 import pytest
 
-from otvp_agent.crypto.merkle import MerkleTree
+from otvp_agent.crypto.merkle import MerkleTree, hash_leaf, hash_pair
 
 
 def test_empty_tree():
@@ -68,4 +68,39 @@ def test_tampered_proof_fails_verification():
     proof = tree.get_proof(2)
     assert proof.verify() is True
     proof.root_hash = "0" * 64  # corrupt the expected root
+    assert proof.verify() is False
+
+
+# ── Hardening: domain separation + order sensitivity ───────────────────
+
+def test_leaf_and_node_hashing_are_domain_separated():
+    # A leaf hash must never collide with an internal-node hash of the same
+    # material (RFC 6962-style 0x00/0x01 prefixing) — defeats second-preimage.
+    data = b"x"
+    leaf = hash_leaf(data)
+    # An internal node combining two copies of that leaf must differ from it.
+    assert hash_pair(leaf, leaf) != leaf
+
+
+def test_order_matters_no_sorting():
+    # With sorted-pair hashing removed, sibling order is bound into the root.
+    t1 = MerkleTree()
+    t1.append(b"a")
+    t1.append(b"b")
+    t2 = MerkleTree()
+    t2.append(b"b")
+    t2.append(b"a")
+    assert t1.root_hash != t2.root_hash
+
+
+def test_proof_direction_is_honored():
+    # A proof whose sibling direction is flipped must fail (it previously passed
+    # because hash_pair sorted its inputs and ignored direction).
+    tree = MerkleTree()
+    for i in range(4):
+        tree.append(f"item-{i}".encode())
+    proof = tree.get_proof(1)
+    assert proof.verify() is True
+    flipped = [(h, "left" if d == "right" else "right") for h, d in proof.proof_hashes]
+    proof.proof_hashes = flipped
     assert proof.verify() is False

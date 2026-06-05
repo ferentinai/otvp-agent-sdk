@@ -272,7 +272,7 @@ class AWSLoggingAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSLoggingAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="aws-logging-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

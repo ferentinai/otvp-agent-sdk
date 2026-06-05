@@ -264,7 +264,7 @@ class SupabaseRealtimeAgent:
 
     @classmethod
     def create(cls, project_ref: str | None = None) -> SupabaseRealtimeAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="supabase-realtime-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
                              version="1.0.0", key_pair=keys, domains=[Domain.REALTIME_CHANNELS])
         return cls(agent=Agent(config), connection=SupabaseConnection(project_ref=project_ref))

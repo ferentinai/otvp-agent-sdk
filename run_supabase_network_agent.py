@@ -221,7 +221,7 @@ class SupabaseNetworkAgent:
 
     @classmethod
     def create(cls, project_ref: str | None = None, access_token: str | None = None) -> SupabaseNetworkAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="supabase-network-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
                              version="1.0.0", key_pair=keys, domains=[Domain.NETWORK_RESTRICTIONS])
         return cls(agent=Agent(config), api=SupabaseManagementAPI(access_token=access_token, project_ref=project_ref))

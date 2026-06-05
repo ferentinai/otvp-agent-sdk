@@ -85,7 +85,6 @@ class DataAPICollector(SupabaseCollector):
             raise RuntimeError("DataAPICollector requires a SupabaseConnection.")
 
         evidence_items: list[Evidence] = []
-        project_ref = conn.project_ref
 
         # 1. Schemas visible (not system)
         schemas = conn.execute(SQL_EXPOSED_SCHEMAS)
@@ -250,7 +249,7 @@ class SupabaseDataAPIAgent:
 
     @classmethod
     def create(cls, project_ref: str | None = None) -> SupabaseDataAPIAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="supabase-data-api-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
                              version="1.0.0", key_pair=keys, domains=[Domain.DATA_API_HARDENING])
         return cls(agent=Agent(config), connection=SupabaseConnection(project_ref=project_ref))

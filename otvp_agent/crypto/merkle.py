@@ -4,12 +4,25 @@ import hashlib
 from dataclasses import dataclass, field
 
 
+# RFC 6962-style domain separation: leaves and internal nodes are hashed with
+# distinct prefixes so a leaf hash can never be reinterpreted as an internal
+# node (defeats second-preimage forgery).
+_LEAF_PREFIX = b"\x00"
+_NODE_PREFIX = b"\x01"
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
+
+def hash_leaf(data: bytes) -> str:
+    return hashlib.sha256(_LEAF_PREFIX + data).hexdigest()
+
+
 def hash_pair(left: str, right: str) -> str:
-    combined = min(left, right) + max(left, right)
-    return sha256(combined.encode("utf-8"))
+    # Order-preserving (no min/max sort) so each child's position is bound into
+    # the parent — proofs cannot be replayed with siblings in the wrong order.
+    return hashlib.sha256(_NODE_PREFIX + bytes.fromhex(left) + bytes.fromhex(right)).hexdigest()
 
 
 @dataclass
@@ -49,10 +62,10 @@ class MerkleTree:
         return len(self.leaves)
 
     def append(self, data: bytes) -> str:
-        leaf_hash = sha256(data)
-        self.leaves.append(leaf_hash)
+        leaf = hash_leaf(data)
+        self.leaves.append(leaf)
         self._rebuild()
-        return leaf_hash
+        return leaf
 
     def get_proof(self, index: int) -> MerkleProof:
         if not self._levels: self._rebuild()
@@ -68,7 +81,7 @@ class MerkleTree:
         return MerkleProof(leaf_hash=self.leaves[index], proof_hashes=proof_hashes, root_hash=self.root_hash)
 
     def verify_leaf(self, index: int, data: bytes) -> bool:
-        expected = sha256(data)
+        expected = hash_leaf(data)
         if index >= len(self.leaves) or self.leaves[index] != expected:
             return False
         return self.get_proof(index).verify()

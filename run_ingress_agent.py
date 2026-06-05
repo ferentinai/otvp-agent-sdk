@@ -215,7 +215,7 @@ class AWSIngressAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSIngressAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="aws-ingress-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
             version="1.0.0", key_pair=keys, domains=["network_security.ingress_controls"])
         return cls(agent=Agent(config), region=region)

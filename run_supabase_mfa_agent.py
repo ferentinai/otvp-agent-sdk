@@ -405,7 +405,7 @@ class SupabaseMFAAgent:
         db_host: str | None = None,
         db_password: str | None = None,
     ) -> SupabaseMFAAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="supabase-mfa-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

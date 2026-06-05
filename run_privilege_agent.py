@@ -192,7 +192,7 @@ class AWSPrivilegeAgent:
 
     @classmethod
     def create(cls, region=DEFAULT_REGION):
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = __import__('otvp_agent').AgentConfig(agent_id="aws-privilege-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory", version="1.0.0", key_pair=keys,
             domains=["identity_and_access.authorization.least_privilege"])

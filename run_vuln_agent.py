@@ -152,7 +152,6 @@ class VulnManagementEvaluator:
             obs = item.observation if isinstance(item.observation, dict) else {}
             meta = obs.get("metadata", {})
             prop = obs.get("property", "")
-            source = meta.get("source", "")
 
             if prop == "PatchCompliant":
                 has_ssm = True
@@ -221,7 +220,7 @@ class AWSVulnAgent:
 
     @classmethod
     def create(cls, region=DEFAULT_REGION):
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = __import__('otvp_agent').AgentConfig(agent_id="aws-vuln-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory", version="1.0.0", key_pair=keys,
             domains=["infrastructure.compute.vulnerability_management"])

@@ -437,7 +437,7 @@ class SupabaseAuthConfigAgent:
         project_ref: str | None = None,
         access_token: str | None = None,
     ) -> SupabaseAuthConfigAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="supabase-auth-config-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

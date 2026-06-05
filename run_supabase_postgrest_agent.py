@@ -85,7 +85,6 @@ class PostgRESTCollector(SupabaseCollector):
             raise RuntimeError("PostgRESTCollector requires a SupabaseConnection.")
 
         evidence_items: list[Evidence] = []
-        project_ref = conn.project_ref
 
         # 1. SECURITY DEFINER functions in exposed schemas
         sec_def_funcs = conn.execute(SQL_SECURITY_DEFINER_FUNCTIONS)
@@ -226,7 +225,7 @@ class SupabasePostgRESTAgent:
 
     @classmethod
     def create(cls, project_ref: str | None = None) -> SupabasePostgRESTAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="supabase-postgrest-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
                              version="1.0.0", key_pair=keys, domains=[Domain.POSTGREST_EXPOSURE])
         return cls(agent=Agent(config), connection=SupabaseConnection(project_ref=project_ref))

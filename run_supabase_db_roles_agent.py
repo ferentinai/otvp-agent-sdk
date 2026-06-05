@@ -251,7 +251,7 @@ class SupabaseDBRoleAgent:
 
     @classmethod
     def create(cls, project_ref: str | None = None) -> SupabaseDBRoleAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="supabase-db-roles-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
                              version="1.0.0", key_pair=keys, domains=[Domain.DB_ROLE_PRIVILEGES])
         return cls(agent=Agent(config), connection=SupabaseConnection(project_ref=project_ref))

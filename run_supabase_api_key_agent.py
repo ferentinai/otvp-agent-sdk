@@ -403,7 +403,7 @@ class SupabaseAPIKeyAgent:
         project_ref: str | None = None,
         access_token: str | None = None,
     ) -> SupabaseAPIKeyAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="supabase-api-key-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

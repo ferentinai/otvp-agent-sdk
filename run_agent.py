@@ -74,6 +74,24 @@ class S3EncryptionCollector(Collector):
     source_type = "cloud_api"
     provider = "aws"
 
+    def _unable_to_assess(self, bucket_name: str, region: str, error: str) -> Evidence:
+        """Fail-closed evidence for a bucket we couldn't evaluate (e.g. AccessDenied).
+
+        Per the project rule, an inaccessible resource is reported as
+        "unable to assess" — never silently dropped (which would shrink the
+        population and inflate compliance) and never counted as a pass.
+        """
+        return self.observe(
+            resource=f"arn:aws:s3:::{bucket_name}",
+            property="ServerSideEncryption",
+            value=False,  # fail closed: an un-assessable bucket is not compliant
+            expected=True,
+            metadata={"bucket_name": bucket_name, "algorithm": "unknown",
+                      "assessable": False, "error": error},
+            api="s3:GetBucketEncryption",
+            region=region,
+        )
+
     async def collect(self, context: CollectionContext) -> list[Evidence]:
         region = context.region or DEFAULT_REGION
         s3 = boto3.client("s3", region_name=region)
@@ -83,14 +101,19 @@ class S3EncryptionCollector(Collector):
         for bucket in buckets:
             bucket_name = bucket["Name"]
 
-            # Check bucket location to filter by region
+            # Check bucket location to filter by region. S3 buckets are global, so
+            # this best-effort filter scopes the scan to `region`; a bucket homed
+            # in another region is intentionally skipped by this runner.
             try:
                 loc = s3.get_bucket_location(Bucket=bucket_name)
                 bucket_region = loc.get("LocationConstraint") or "us-east-1"
                 if bucket_region != region:
                     continue
             except Exception as e:
+                # Can't determine region — surface it as unable-to-assess rather
+                # than silently dropping it from the population.
                 logger.warning(f"Could not get location for {bucket_name}: {e}")
+                evidence_items.append(self._unable_to_assess(bucket_name, region, f"location: {e}"))
                 continue
 
             # Get encryption config
@@ -144,7 +167,9 @@ class S3EncryptionCollector(Collector):
                         )
                     )
                 else:
+                    # e.g. AccessDenied — unable to assess, fail closed (not a pass).
                     logger.warning(f"Error checking encryption for {bucket_name}: {e}")
+                    evidence_items.append(self._unable_to_assess(bucket_name, region, str(e)))
 
         return evidence_items
 
@@ -212,7 +237,7 @@ class AWSEncryptionAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSEncryptionAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="aws-encryption-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

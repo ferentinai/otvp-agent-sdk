@@ -257,7 +257,7 @@ class AWSKMSAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSKMSAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="aws-kms-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

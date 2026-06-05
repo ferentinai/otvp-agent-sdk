@@ -357,7 +357,6 @@ class PolicyQualityEvaluator(SupabaseEvaluator):
             resource_id = f"{schema}.{table}"
             quality = obs.get("quality", "unknown")
             findings = obs.get("findings", [])
-            missing_cmds = obs.get("missing_commands", [])
 
             if quality == "good":
                 good_tables.append(resource_id)
@@ -523,7 +522,7 @@ class SupabaseRLSQualityAgent:
         host: str | None = None,
         password: str | None = None,
     ) -> SupabaseRLSQualityAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="supabase-rls-quality-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

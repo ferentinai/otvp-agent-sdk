@@ -51,8 +51,4 @@ ignore = [
     "E741",  # ambiguous variable names appear in short AWS loops
     "E701",  # compact one-statement-per-line style is used deliberately in runners
     "E702",  # ditto (semicolon-separated compact statements)
-    # F841 (unused local) is deferred, not waived: there are 6 dead assignments
-    # (e.g. run_mfa_agent.py, run_vuln_agent.py) that may be latent bugs. They are
-    # called out in review; re-enable F841 once triaged so CI catches new ones.
-    "F841",
 ]

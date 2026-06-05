@@ -240,7 +240,7 @@ class SupabaseStorageAgent:
 
     @classmethod
     def create(cls, project_ref: str | None = None) -> SupabaseStorageAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="supabase-storage-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
                              version="1.0.0", key_pair=keys, domains=[Domain.STORAGE_BUCKETS])
         return cls(agent=Agent(config), connection=SupabaseConnection(project_ref=project_ref))

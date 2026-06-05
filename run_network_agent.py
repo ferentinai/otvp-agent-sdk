@@ -219,7 +219,7 @@ class AWSNetworkAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSNetworkAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="aws-network-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

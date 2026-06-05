@@ -138,7 +138,6 @@ class RLSCollector(SupabaseCollector):
 
         # ── Build one Evidence item per table ──────────────────────
         evidence_items: list[Evidence] = []
-        project_ref = conn.project_ref
 
         for tbl in tables:
             schema = tbl["schemaname"]
@@ -398,7 +397,7 @@ class SupabaseRLSAgent:
         host: str | None = None,
         password: str | None = None,
     ) -> SupabaseRLSAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="supabase-rls-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

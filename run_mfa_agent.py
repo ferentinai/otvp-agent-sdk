@@ -158,7 +158,6 @@ class MFAEnforcementEvaluator:
             has_console = meta.get("has_console_access", False)
             has_mfa = obs.get("value", False)
             username = meta.get("username", "unknown")
-            resource = obs.get("resource", "unknown")
 
             if has_console:
                 console_users.append(username)
@@ -234,7 +233,7 @@ class AWSMFAAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSMFAAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(
             agent_id="aws-mfa-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory",

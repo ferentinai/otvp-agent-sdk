@@ -110,13 +110,18 @@ class Agent:
             evidence_summary=ev_summary,
             ttl_seconds=ttl_seconds or self.config.default_ttl_seconds)
         envelope.compute_scores()
+        # Embed signer identity + public key so the envelope is verifiable by any
+        # third party (anchored out of band via the agent's DNS TXT record).
         envelope.signer_id = self.config.agent_id
+        envelope.kid = self.key_pair.key_id()
+        envelope.public_key_b64 = self.key_pair.public_key_b64()
         envelope.signature = self.key_pair.sign_json(envelope.to_signable_dict())
         return envelope
 
     def verify_envelope(self, envelope: TrustEnvelope) -> bool:
-        if envelope.signature is None: return False
-        return self.key_pair.verify_json(envelope.signature, envelope.to_signable_dict())
+        # Verify against the key embedded in the envelope (the third-party path),
+        # not this agent's in-memory key.
+        return envelope.verify()
 
     def status(self) -> dict:
         return {"agent_id": self.config.agent_id, "vendor": self.config.vendor,

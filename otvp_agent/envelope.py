@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any
 from otvp_agent.claims import Claim, ClaimResult
+from otvp_agent.crypto.keys import verify_json
 
 
 class DisclosureLevel(str, Enum):
@@ -90,6 +91,8 @@ class TrustEnvelope:
     composite_level: TrustLevel | None = None
     domain_scores: dict[str, DomainScore] = field(default_factory=dict)
     signer_id: str | None = None
+    kid: str | None = None
+    public_key_b64: str | None = None
     signature: str | None = None
 
     def __post_init__(self):
@@ -138,13 +141,28 @@ class TrustEnvelope:
             "evidence_summary": self.evidence_summary.to_dict(),
             "composite_level": self.composite_level.value if self.composite_level else None,
             "domain_scores": {k: v.to_dict() for k, v in self.domain_scores.items()},
+            # The signer identity and its public key are bound into the signed
+            # payload so neither can be swapped without invalidating the signature.
+            "signer": {"signer_id": self.signer_id, "kid": self.kid,
+                       "public_key_b64": self.public_key_b64},
         }
 
     def to_json(self, indent: int = 2) -> str:
         d = self.to_signable_dict()
-        d["signer_id"] = self.signer_id
         d["signature"] = self.signature
         return json.dumps(d, indent=indent, default=str)
+
+    def verify(self) -> bool:
+        """Self-contained verification against the embedded public key.
+
+        Confirms the signature is valid for the public key carried in the
+        envelope. The trust anchor — confirming that public key actually belongs
+        to the signer — is established out of band via the DNS TXT record
+        (compare ``public_key_b64``'s fingerprint to the ``_otvp`` record).
+        """
+        if not self.signature or not self.public_key_b64:
+            return False
+        return verify_json(self.public_key_b64, self.signature, self.to_signable_dict())
 
     def summary(self) -> str:
         lines = [f"Trust Envelope: {self.envelope_id}",

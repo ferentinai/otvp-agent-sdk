@@ -188,7 +188,7 @@ class AWSLifecycleAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSLifecycleAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="aws-lifecycle-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
             version="1.0.0", key_pair=keys, domains=["identity_and_access.lifecycle.provisioning"])
         return cls(agent=Agent(config), region=region)

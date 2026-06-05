@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import logging
+import re
 import sys
 import os
 from datetime import datetime, timezone
@@ -27,9 +28,32 @@ from otvp_agent.cli import DEFAULT_REGION, run_cli
 
 logger = logging.getLogger("otvp.agent.aws_transit")
 
-MINIMUM_TLS = "TLSv1.2"
+MINIMUM_TLS = (1, 2)  # (major, minor): reject anything that negotiates below TLS 1.2
 CERT_EXPIRY_WARNING_DAYS = 30
-WEAK_POLICIES = {"ELBSecurityPolicy-2016-08", "ELBSecurityPolicy-TLS-1-0-2015-04", "ELBSecurityPolicy-TLS-1-1-2017-01"}
+
+
+def policy_min_tls(policy_name: str | None) -> tuple[int, int] | None:
+    """Best-effort minimum negotiated TLS version for an ELB security policy.
+
+    Returns ``(major, minor)``, or ``None`` when it can't be determined — callers
+    treat ``None`` as non-compliant (fail closed) rather than assuming a safe
+    floor. This replaces a hardcoded denylist, which silently passed any weak
+    policy not on the list (e.g. ``ELBSecurityPolicy-FS-2018-06``, TLS 1.0).
+    """
+    name = policy_name or ""
+    # TLS13-1-2-...: TLS 1.3-capable; the "1-2" token is the minimum version.
+    m = re.search(r"TLS13-(\d)-(\d)", name)
+    if m:
+        return (int(m.group(1)), int(m.group(2)))
+    # TLS-1-2-..., FS-1-1-..., TLS-1-0-...: the "1-N" token is the minimum.
+    m = re.search(r"-(\d)-(\d)(?:-|$)", name)
+    if m:
+        return (int(m.group(1)), int(m.group(2)))
+    # Legacy policies with no version token (ELBSecurityPolicy-2016-08,
+    # ELBSecurityPolicy-FS-2018-06) negotiate down to TLS 1.0.
+    if re.search(r"ELBSecurityPolicy-(FS-)?\d{4}-\d{2}$", name):
+        return (1, 0)
+    return None
 
 
 class ALBTLSCollector(Collector):
@@ -61,6 +85,7 @@ class ALBTLSCollector(Collector):
 
                     has_https = False
                     has_http_redirect = False
+                    http_no_redirect = []
                     weak_tls = []
                     certs_expiring = []
 
@@ -71,8 +96,10 @@ class ALBTLSCollector(Collector):
 
                         if protocol == "HTTPS" or protocol == "TLS":
                             has_https = True
-                            if ssl_policy and ssl_policy in WEAK_POLICIES:
-                                weak_tls.append(f"port {port}: {ssl_policy}")
+                            min_tls = policy_min_tls(ssl_policy)
+                            if min_tls is None or min_tls < MINIMUM_TLS:
+                                shown = ".".join(map(str, min_tls)) if min_tls else "unknown"
+                                weak_tls.append(f"port {port}: {ssl_policy or 'none'} (min TLS {shown})")
 
                             # Check certificates
                             for cert in listener.get("Certificates", []):
@@ -89,21 +116,30 @@ class ALBTLSCollector(Collector):
                                         pass
 
                         elif protocol == "HTTP":
-                            actions = listener.get("DefaultActions", [])
-                            for action in actions:
-                                if action.get("Type") == "redirect":
-                                    redirect = action.get("RedirectConfig", {})
-                                    if redirect.get("Protocol") == "HTTPS":
-                                        has_http_redirect = True
+                            redirects_to_https = any(
+                                a.get("Type") == "redirect"
+                                and a.get("RedirectConfig", {}).get("Protocol") == "HTTPS"
+                                for a in listener.get("DefaultActions", [])
+                            )
+                            if redirects_to_https:
+                                has_http_redirect = True
+                            else:
+                                http_no_redirect.append(f"port {port}")
 
                     is_compliant = True
                     issues = []
-                    if listeners and not has_https and lb_type != "network":
+                    # Any LB type (including NLBs doing TCP passthrough) without an
+                    # encrypted listener fails — no network-type exemption.
+                    if listeners and not has_https:
                         is_compliant = False
-                        issues.append("No HTTPS listener configured")
+                        issues.append("No HTTPS/TLS listener configured")
                     if weak_tls:
                         is_compliant = False
                         issues.extend([f"Weak TLS policy on {w}" for w in weak_tls])
+                    if http_no_redirect:
+                        is_compliant = False
+                        issues.extend([f"Cleartext HTTP listener without HTTPS redirect on {p}"
+                                       for p in http_no_redirect])
                     if certs_expiring:
                         issues.extend([f"Certificate expiring: {c}" for c in certs_expiring])
 
@@ -120,6 +156,7 @@ class ALBTLSCollector(Collector):
                                 "listener_count": len(listeners),
                                 "has_https": has_https,
                                 "has_http_redirect": has_http_redirect,
+                                "http_listeners_without_redirect": http_no_redirect,
                                 "weak_tls_policies": weak_tls,
                                 "expiring_certificates": certs_expiring,
                                 "issues": issues,
@@ -243,7 +280,7 @@ class AWSTransitAgent:
 
     @classmethod
     def create(cls, region: str = DEFAULT_REGION) -> AWSTransitAgent:
-        keys = KeyPair.generate()
+        keys = KeyPair.default()
         config = AgentConfig(agent_id="aws-transit-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
             version="1.0.0", key_pair=keys, domains=[Domain.ENCRYPTION_IN_TRANSIT])
         return cls(agent=Agent(config), region=region)
