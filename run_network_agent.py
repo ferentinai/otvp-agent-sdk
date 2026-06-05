@@ -14,8 +14,6 @@ Usage:
 """
 from __future__ import annotations
 
-import asyncio
-import argparse
 import logging
 import sys
 import os
@@ -24,9 +22,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import boto3
 from botocore.exceptions import ClientError
-from otvp_agent import Agent, AgentConfig, Domain, Evidence, EvidenceType, KeyPair
+from otvp_agent import Agent, AgentConfig, Domain, Evidence, KeyPair
 from otvp_agent.agents import Collector, CollectionContext, EvaluationResult
 from otvp_agent.claims import ClaimResult, ClaimScope
+from otvp_agent.cli import DEFAULT_REGION, run_cli
 
 logger = logging.getLogger("otvp.agent.aws_network")
 
@@ -48,7 +47,7 @@ class SecurityGroupCollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         ec2 = boto3.client("ec2", region_name=region)
         evidence_items = []
 
@@ -212,14 +211,14 @@ class NetworkSegmentationEvaluator:
 
 
 class AWSNetworkAgent:
-    def __init__(self, agent: Agent, region: str = "us-east-2") -> None:
+    def __init__(self, agent: Agent, region: str = DEFAULT_REGION) -> None:
         self.agent = agent
         self.region = region
         self.collector = SecurityGroupCollector()
         self.evaluator = NetworkSegmentationEvaluator()
 
     @classmethod
-    def create(cls, region: str = "us-east-2") -> AWSNetworkAgent:
+    def create(cls, region: str = DEFAULT_REGION) -> AWSNetworkAgent:
         keys = KeyPair.generate()
         config = AgentConfig(
             agent_id="aws-network-agent-v1",
@@ -232,8 +231,9 @@ class AWSNetworkAgent:
         return cls(agent=agent, region=region)
 
     async def run(self, subject: str = "killswitch-advisory",
-                  relying_party: str | None = None) -> None:
-        ctx = CollectionContext(environment="test", region=self.region)
+                  relying_party: str | None = None,
+                  environment: str = "production") -> None:
+        ctx = CollectionContext(environment=environment, region=self.region)
 
         print("=" * 70)
         print("  OTVP Reference Agent: Network Segmentation")
@@ -280,7 +280,7 @@ class AWSNetworkAgent:
             opinion=result.assessment,
             caveats=result.caveats,
             recommendations=result.recommendations,
-            scope=ClaimScope(environment="test", services=["VPC", "SecurityGroups"], regions=[self.region]),
+            scope=ClaimScope(environment=environment, services=["VPC", "SecurityGroups"], regions=[self.region]),
         )
 
         # 5. Envelope
@@ -315,14 +315,7 @@ class AWSNetworkAgent:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTVP AWS Network Segmentation Agent")
-    parser.add_argument("--region", default=os.environ.get("AWS_DEFAULT_REGION", "us-east-2"))
-    parser.add_argument("--subject", default="killswitch-advisory")
-    parser.add_argument("--relying-party", default=None)
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    agent = AWSNetworkAgent.create(region=args.region)
-    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party))
+    run_cli(AWSNetworkAgent, "OTVP AWS Network Segmentation Agent")
 
 
 if __name__ == "__main__":

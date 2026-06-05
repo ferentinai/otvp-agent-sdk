@@ -3,6 +3,12 @@ __pycache__/
 .env
 *.log
 
+# Python build / packaging artifacts
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
 # Trust envelope outputs ARE versioned artifacts (see CLAUDE.md), so they must
 # be re-included even though we ignore other stray JSON files.
 *.json

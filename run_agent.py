@@ -14,8 +14,6 @@ Usage:
 """
 from __future__ import annotations
 
-import asyncio
-import argparse
 import logging
 import sys
 import os
@@ -24,9 +22,10 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import boto3
-from otvp_agent import Agent, AgentConfig, Domain, Evidence, EvidenceType, KeyPair
-from otvp_agent.agents import BooleanEvaluator, Collector, CollectionContext, EvaluationResult
+from otvp_agent import Agent, AgentConfig, Domain, Evidence, KeyPair
+from otvp_agent.agents import BooleanEvaluator, Collector, CollectionContext
 from otvp_agent.claims import ClaimScope
+from otvp_agent.cli import DEFAULT_REGION, run_cli
 
 logger = logging.getLogger("otvp.agent.aws_encryption")
 
@@ -41,7 +40,7 @@ class RDSEncryptionCollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         rds = boto3.client("rds", region_name=region)
         evidence_items = []
 
@@ -76,7 +75,7 @@ class S3EncryptionCollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         s3 = boto3.client("s3", region_name=region)
         evidence_items = []
 
@@ -157,8 +156,10 @@ class EBSEncryptionCollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         ec2 = boto3.client("ec2", region_name=region)
+        # Resolve the account ID once, not once per volume.
+        account_id = boto3.client("sts").get_caller_identity()["Account"]
         evidence_items = []
 
         paginator = ec2.get_paginator("describe_volumes")
@@ -166,7 +167,7 @@ class EBSEncryptionCollector(Collector):
             for vol in page["Volumes"]:
                 evidence_items.append(
                     self.observe(
-                        resource=f"arn:aws:ec2:{region}:{boto3.client('sts').get_caller_identity()['Account']}:volume/{vol['VolumeId']}",
+                        resource=f"arn:aws:ec2:{region}:{account_id}:volume/{vol['VolumeId']}",
                         property="Encrypted",
                         value=vol["Encrypted"],
                         expected=True,
@@ -199,7 +200,7 @@ class EncryptionAtRestEvaluator(BooleanEvaluator):
 
 
 class AWSEncryptionAgent:
-    def __init__(self, agent: Agent, region: str = "us-east-2") -> None:
+    def __init__(self, agent: Agent, region: str = DEFAULT_REGION) -> None:
         self.agent = agent
         self.region = region
         self.collectors = [
@@ -210,7 +211,7 @@ class AWSEncryptionAgent:
         self.evaluator = EncryptionAtRestEvaluator()
 
     @classmethod
-    def create(cls, region: str = "us-east-2") -> AWSEncryptionAgent:
+    def create(cls, region: str = DEFAULT_REGION) -> AWSEncryptionAgent:
         keys = KeyPair.generate()
         config = AgentConfig(
             agent_id="aws-encryption-agent-v1",
@@ -322,22 +323,7 @@ class AWSEncryptionAgent:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTVP AWS Encryption Agent")
-    parser.add_argument("--region", default=os.environ.get("AWS_DEFAULT_REGION", "us-east-2"),
-                        help="AWS region (default: us-east-2)")
-    parser.add_argument("--subject", default="killswitch-advisory",
-                        help="Subject organization name")
-    parser.add_argument("--relying-party", default=None,
-                        help="Relying party organization name")
-    parser.add_argument("--environment", default=os.environ.get("OTVP_ENVIRONMENT", "production"),
-                        help="Environment scope for the claim (default: production)")
-    args = parser.parse_args()
-
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-
-    agent = AWSEncryptionAgent.create(region=args.region)
-    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party,
-                          environment=args.environment))
+    run_cli(AWSEncryptionAgent, "OTVP AWS Encryption Agent")
 
 
 if __name__ == "__main__":

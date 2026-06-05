@@ -1,7 +1,7 @@
 """Evidence Store — append-only, Merkle-tree-backed storage."""
 from __future__ import annotations
-import json, threading
-from datetime import datetime, timezone
+import json
+import threading
 from pathlib import Path
 from otvp_agent.crypto.keys import canonical_json
 from otvp_agent.crypto.merkle import MerkleTree

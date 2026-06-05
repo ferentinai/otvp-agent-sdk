@@ -11,20 +11,19 @@ Usage:
 """
 from __future__ import annotations
 
-import asyncio
-import argparse
 import logging
 import sys
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import boto3
 from botocore.exceptions import ClientError
-from otvp_agent import Agent, AgentConfig, Domain, Evidence, EvidenceType, KeyPair
+from otvp_agent import Agent, AgentConfig, Evidence, KeyPair
 from otvp_agent.agents import Collector, CollectionContext, EvaluationResult
 from otvp_agent.claims import ClaimResult, ClaimScope
+from otvp_agent.cli import DEFAULT_REGION, run_cli
 
 logger = logging.getLogger("otvp.agent.aws_lifecycle")
 
@@ -38,7 +37,7 @@ class AccountLifecycleCollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         iam = boto3.client("iam", region_name=region)
         evidence_items = []
         now = datetime.now(timezone.utc)
@@ -181,24 +180,25 @@ class AccountLifecycleEvaluator:
 
 
 class AWSLifecycleAgent:
-    def __init__(self, agent: Agent, region: str = "us-east-2") -> None:
+    def __init__(self, agent: Agent, region: str = DEFAULT_REGION) -> None:
         self.agent = agent
         self.region = region
         self.collector = AccountLifecycleCollector()
         self.evaluator = AccountLifecycleEvaluator()
 
     @classmethod
-    def create(cls, region: str = "us-east-2") -> AWSLifecycleAgent:
+    def create(cls, region: str = DEFAULT_REGION) -> AWSLifecycleAgent:
         keys = KeyPair.generate()
         config = AgentConfig(agent_id="aws-lifecycle-agent-v1", vendor="OTVP Reference / Killswitch Advisory",
             version="1.0.0", key_pair=keys, domains=["identity_and_access.lifecycle.provisioning"])
         return cls(agent=Agent(config), region=region)
 
-    async def run(self, subject: str = "killswitch-advisory", relying_party: str | None = None) -> None:
-        ctx = CollectionContext(environment="test", region=self.region)
+    async def run(self, subject: str = "killswitch-advisory", relying_party: str | None = None,
+                  environment: str = "production") -> None:
+        ctx = CollectionContext(environment=environment, region=self.region)
         print("=" * 70)
         print("  OTVP Reference Agent: Account Lifecycle")
-        print(f"  Region: global (IAM)")
+        print("  Region: global (IAM)")
         print(f"  Subject: {subject}")
         print("=" * 70)
         print()
@@ -221,7 +221,7 @@ class AWSLifecycleAgent:
             domain=self.evaluator.domain, assertion=self.evaluator.assertion,
             result=result.result, confidence=result.confidence, evidence_refs=signed_refs,
             opinion=result.assessment, caveats=result.caveats, recommendations=result.recommendations,
-            scope=ClaimScope(environment="test", services=["IAM"], regions=["global"]))
+            scope=ClaimScope(environment=environment, services=["IAM"], regions=["global"]))
 
         envelope = self.agent.build_envelope(claims=[claim], subject=subject, relying_party=relying_party)
 
@@ -248,14 +248,7 @@ class AWSLifecycleAgent:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTVP AWS Account Lifecycle Agent")
-    parser.add_argument("--region", default=os.environ.get("AWS_DEFAULT_REGION", "us-east-2"))
-    parser.add_argument("--subject", default="killswitch-advisory")
-    parser.add_argument("--relying-party", default=None)
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    agent = AWSLifecycleAgent.create(region=args.region)
-    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party))
+    run_cli(AWSLifecycleAgent, "OTVP AWS Account Lifecycle Agent")
 
 if __name__ == "__main__":
     main()

@@ -1,6 +1,8 @@
 """Ed25519 key management for OTVP agents."""
 from __future__ import annotations
-import base64, hashlib, json
+import base64
+import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey

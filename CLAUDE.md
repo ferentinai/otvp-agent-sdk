@@ -2,44 +2,43 @@
 
 ## What This Repo Does
 
-The reference implementation of the Open Transparency Verification Platform. Contains autonomous Python agents that audit AWS infrastructure against 11 security control criteria mapped to SOC 2 Trust Services Common Criteria, producing trust envelopes as JSON output.
+The reference implementation of the Open Transparency Verification Platform. Contains autonomous Python agents that audit cloud infrastructure against security control criteria mapped to SOC 2 Trust Services Common Criteria, producing trust envelopes as JSON output. There are **24 control agents**: 11 for AWS infrastructure and 13 for Supabase projects.
 
 ## Repository Structure
 
 ```
 otvp-sdk/
 ├── otvp_agent/                    # Core agent package
-│   ├── __init__.py                # Package init
+│   ├── __init__.py                # Package init / public exports
 │   ├── core.py                    # Core agent logic
+│   ├── cli.py                     # Shared runner CLI (DEFAULT_REGION, build_parser, run_cli)
 │   ├── envelope.py                # Trust envelope data structure and generation
 │   ├── claims.py                  # Claim definitions for envelope contents
 │   ├── domains.py                 # Domain definitions
 │   ├── agents/                    # Agent implementations (per-control logic)
+│   │   └── supabase/              # Shared Supabase collection/connection helpers
 │   ├── crypto/                    # Cryptographic signing/verification for envelopes
 │   ├── evidence/                  # Evidence collection and formatting
 │   └── query/                     # AWS query helpers
 ├── run_agent.py                   # Encryption at Rest agent (the original)
-├── run_backup_agent.py            # Backup & Recovery agent
-├── run_ingress_agent.py           # Ingress Controls agent
-├── run_kms_agent.py               # KMS Key Management agent
-├── run_lifecycle_agent.py         # Account Lifecycle agent
-├── run_logging_agent.py           # Audit Logging agent
-├── run_mfa_agent.py               # IAM MFA Enforcement agent
-├── run_network_agent.py           # Network Segmentation agent
-├── run_privilege_agent.py         # Least Privilege agent
-├── run_transit_agent.py           # Encryption in Transit agent
-├── run_vuln_agent.py              # Vulnerability Management agent
+├── run_*_agent.py                 # 10 more AWS control runners (see table below)
+├── run_supabase_*_agent.py        # 13 Supabase control runners (see table below)
+├── tests/                         # Pytest suite for the core (crypto/merkle/envelope/cli)
 ├── trust_envelope_*.json          # Output envelopes (posture snapshots)
-├── requirements.txt               # Python dependencies
+├── pyproject.toml                 # Packaging + ruff + pytest config (canonical)
+├── requirements.txt               # Legacy dependency list; pyproject is canonical
+├── .github/workflows/ci.yml       # CI: ruff + pytest on Python 3.9/3.11/3.12
 ├── README.md
 ├── otvp-env/                      # Python virtual environment (do not commit)
 └── CLAUDE.md
 ```
 
 ### Naming Conventions
-- **Agent runners:** `run_<control>_agent.py` at repo root (exception: `run_agent.py` is Encryption at Rest, the first agent built)
+- **AWS agent runners:** `run_<control>_agent.py` at repo root (exception: `run_agent.py` is Encryption at Rest, the first agent built)
+- **Supabase agent runners:** `run_supabase_<control>_agent.py` at repo root
 - **Envelope outputs:** `trust_envelope_<control>_killswitch-advisory.json` at repo root
 - **Core package:** `otvp_agent/` contains all shared logic imported by runners
+- **Shared runner CLI:** every AWS runner's `main()` is one line — `run_cli(AgentClass, "description")` from `otvp_agent.cli`, which provides the standard `--region`/`--subject`/`--relying-party`/`--environment` flags and the `DEFAULT_REGION` constant
 
 ### Package Architecture
 - `core.py` — base agent class and execution logic
@@ -51,7 +50,7 @@ otvp-sdk/
 - `evidence/` — evidence collection, formatting, and attachment to envelopes
 - `query/` — AWS API query helpers shared across agents
 
-## The 11 Control Agents
+## The 11 AWS Control Agents
 
 | # | Control | Runner File | SOC 2 Mapping |
 |---|---------|-------------|---------------|
@@ -66,6 +65,27 @@ otvp-sdk/
 | 9 | Least Privilege | `run_privilege_agent.py` | CC6.3 |
 | 10 | Vulnerability Management | `run_vuln_agent.py` | CC7.1 |
 | 11 | Backup & Recovery | `run_backup_agent.py` | CC7.5, CC9.1 |
+
+## The 13 Supabase Control Agents
+
+These audit a Supabase project (Management API + direct Postgres) rather than AWS.
+They require the `supabase` extra (`psycopg2-binary`) and Supabase credentials.
+
+| Control | Runner File |
+|---------|-------------|
+| Row Level Security | `run_supabase_rls_agent.py` |
+| RLS Policy Quality | `run_supabase_rls_quality_agent.py` |
+| Auth Configuration | `run_supabase_auth_config_agent.py` |
+| MFA Enrollment | `run_supabase_mfa_agent.py` |
+| API Key Hygiene | `run_supabase_api_key_agent.py` |
+| Data API Hardening | `run_supabase_data_api_agent.py` |
+| PostgREST Exposure | `run_supabase_postgrest_agent.py` |
+| Storage Bucket Policy | `run_supabase_storage_agent.py` |
+| Edge Function Security | `run_supabase_edge_functions_agent.py` |
+| Network Restrictions | `run_supabase_network_agent.py` |
+| Database Role Privileges | `run_supabase_db_roles_agent.py` |
+| Audit Logging | `run_supabase_audit_log_agent.py` |
+| Realtime Channel Security | `run_supabase_realtime_agent.py` |
 
 ## Key Concepts
 
@@ -91,8 +111,11 @@ Each `run_*_agent.py` script:
 
 ```bash
 cd ~/otvp-projects/otvp-sdk
+python3 -m venv otvp-env
 source otvp-env/bin/activate
-pip install -r requirements.txt
+
+# Editable install with dev + supabase extras (canonical, uses pyproject.toml)
+pip install -e ".[dev,supabase]"
 ```
 
 ## Running Agents
@@ -102,6 +125,19 @@ source otvp-env/bin/activate
 python run_mfa_agent.py
 python run_network_agent.py
 # etc.
+
+# Every AWS runner shares the same flags:
+python run_agent.py --region us-east-1 --environment production --subject killswitch-advisory
+```
+
+## Tests & Linting
+
+The `tests/` suite covers the crypto/Merkle/envelope/CLI core and is fully
+deterministic — no AWS calls. CI runs both on every PR.
+
+```bash
+pytest -q          # run the test suite
+ruff check .       # lint
 ```
 
 ## Development Rules

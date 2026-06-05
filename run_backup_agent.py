@@ -11,8 +11,6 @@ Usage:
 """
 from __future__ import annotations
 
-import asyncio
-import argparse
 import logging
 import sys
 import os
@@ -22,9 +20,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import boto3
 from botocore.exceptions import ClientError
-from otvp_agent import Agent, AgentConfig, KeyPair, Evidence
+from otvp_agent import Agent, KeyPair, Evidence
 from otvp_agent.agents import Collector, CollectionContext, EvaluationResult
 from otvp_agent.claims import ClaimResult, ClaimScope
+from otvp_agent.cli import DEFAULT_REGION, run_cli
 
 logger = logging.getLogger("otvp.agent.aws_backup")
 
@@ -35,7 +34,7 @@ class BackupCollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         evidence_items = []
 
         # Check AWS Backup plans
@@ -220,21 +219,22 @@ class BackupEvaluator:
 
 
 class AWSBackupAgent:
-    def __init__(self, agent, region="us-east-2"):
+    def __init__(self, agent, region=DEFAULT_REGION):
         self.agent = agent; self.region = region
         self.collector = BackupCollector()
         self.evaluator = BackupEvaluator()
 
     @classmethod
-    def create(cls, region="us-east-2"):
+    def create(cls, region=DEFAULT_REGION):
         keys = KeyPair.generate()
         config = __import__('otvp_agent').AgentConfig(agent_id="aws-backup-agent-v1",
             vendor="OTVP Reference / Killswitch Advisory", version="1.0.0", key_pair=keys,
             domains=["operational_resilience.backup.coverage"])
         return cls(agent=Agent(config), region=region)
 
-    async def run(self, subject="killswitch-advisory", relying_party=None):
-        ctx = CollectionContext(environment="test", region=self.region)
+    async def run(self, subject="killswitch-advisory", relying_party=None,
+                  environment: str = "production"):
+        ctx = CollectionContext(environment=environment, region=self.region)
         print("=" * 70)
         print("  OTVP Reference Agent: Backup & Recovery")
         print(f"  Region: {self.region}")
@@ -260,7 +260,7 @@ class AWSBackupAgent:
             domain=self.evaluator.domain, assertion=self.evaluator.assertion,
             result=result.result, confidence=result.confidence, evidence_refs=signed_refs,
             opinion=result.assessment, caveats=result.caveats, recommendations=result.recommendations,
-            scope=ClaimScope(environment="test", services=["AWS Backup", "RDS", "EBS"], regions=[self.region]))
+            scope=ClaimScope(environment=environment, services=["AWS Backup", "RDS", "EBS"], regions=[self.region]))
 
         envelope = self.agent.build_envelope(claims=[claim], subject=subject, relying_party=relying_party)
 
@@ -287,14 +287,7 @@ class AWSBackupAgent:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTVP AWS Backup & Recovery Agent")
-    parser.add_argument("--region", default=os.environ.get("AWS_DEFAULT_REGION", "us-east-2"))
-    parser.add_argument("--subject", default="killswitch-advisory")
-    parser.add_argument("--relying-party", default=None)
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    agent = AWSBackupAgent.create(region=args.region)
-    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party))
+    run_cli(AWSBackupAgent, "OTVP AWS Backup & Recovery Agent")
 
 if __name__ == "__main__":
     main()

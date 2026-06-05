@@ -12,8 +12,6 @@ Usage:
 """
 from __future__ import annotations
 
-import asyncio
-import argparse
 import logging
 import sys
 import os
@@ -22,9 +20,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import boto3
 from botocore.exceptions import ClientError
-from otvp_agent import Agent, AgentConfig, Domain, Evidence, EvidenceType, KeyPair
-from otvp_agent.agents import BooleanEvaluator, Collector, CollectionContext, EvaluationResult
-from otvp_agent.claims import ClaimResult, ClaimScope, Opinion
+from otvp_agent import Agent, AgentConfig, Domain, Evidence, KeyPair
+from otvp_agent.agents import Collector, CollectionContext, EvaluationResult
+from otvp_agent.claims import ClaimResult, ClaimScope
+from otvp_agent.cli import DEFAULT_REGION, run_cli
 
 logger = logging.getLogger("otvp.agent.aws_mfa")
 
@@ -39,7 +38,7 @@ class IAMMFACollector(Collector):
     provider = "aws"
 
     async def collect(self, context: CollectionContext) -> list[Evidence]:
-        region = context.region or "us-east-2"
+        region = context.region or DEFAULT_REGION
         iam = boto3.client("iam", region_name=region)
         evidence_items = []
 
@@ -227,14 +226,14 @@ class MFAEnforcementEvaluator:
 
 
 class AWSMFAAgent:
-    def __init__(self, agent: Agent, region: str = "us-east-2") -> None:
+    def __init__(self, agent: Agent, region: str = DEFAULT_REGION) -> None:
         self.agent = agent
         self.region = region
         self.collector = IAMMFACollector()
         self.evaluator = MFAEnforcementEvaluator()
 
     @classmethod
-    def create(cls, region: str = "us-east-2") -> AWSMFAAgent:
+    def create(cls, region: str = DEFAULT_REGION) -> AWSMFAAgent:
         keys = KeyPair.generate()
         config = AgentConfig(
             agent_id="aws-mfa-agent-v1",
@@ -247,12 +246,13 @@ class AWSMFAAgent:
         return cls(agent=agent, region=region)
 
     async def run(self, subject: str = "killswitch-advisory",
-                  relying_party: str | None = None) -> None:
-        ctx = CollectionContext(environment="test", region=self.region)
+                  relying_party: str | None = None,
+                  environment: str = "production") -> None:
+        ctx = CollectionContext(environment=environment, region=self.region)
 
         print("=" * 70)
         print("  OTVP Reference Agent: IAM MFA Enforcement")
-        print(f"  Region: global (IAM is not regional)")
+        print("  Region: global (IAM is not regional)")
         print(f"  Subject: {subject}")
         print("=" * 70)
         print()
@@ -304,7 +304,7 @@ class AWSMFAAgent:
             caveats=result.caveats,
             recommendations=result.recommendations,
             scope=ClaimScope(
-                environment="test",
+                environment=environment,
                 services=["IAM"],
                 regions=["global"],
             ),
@@ -355,19 +355,7 @@ class AWSMFAAgent:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTVP AWS MFA Enforcement Agent")
-    parser.add_argument("--region", default=os.environ.get("AWS_DEFAULT_REGION", "us-east-2"),
-                        help="AWS region (default: us-east-2)")
-    parser.add_argument("--subject", default="killswitch-advisory",
-                        help="Subject organization name")
-    parser.add_argument("--relying-party", default=None,
-                        help="Relying party organization name")
-    args = parser.parse_args()
-
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-
-    agent = AWSMFAAgent.create(region=args.region)
-    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party))
+    run_cli(AWSMFAAgent, "OTVP AWS MFA Enforcement Agent")
 
 
 if __name__ == "__main__":

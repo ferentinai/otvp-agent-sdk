@@ -23,13 +23,12 @@ from __future__ import annotations
 import asyncio
 import argparse
 import logging
-import re
 import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from otvp_agent import Agent, AgentConfig, Domain, Evidence, EvidenceType, KeyPair
+from otvp_agent import Agent, AgentConfig, Domain, Evidence, KeyPair
 from otvp_agent.agents import CollectionContext, EvaluationResult
 from otvp_agent.agents.supabase.base import SupabaseCollector, SupabaseEvaluator
 from otvp_agent.agents.supabase.connection import SupabaseConnection

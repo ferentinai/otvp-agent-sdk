@@ -1,6 +1,7 @@
 """Trust Envelope — the core deliverable of OTVP. Replaces SOC 2 reports."""
 from __future__ import annotations
-import json, uuid
+import json
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum

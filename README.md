@@ -7,8 +7,10 @@
 python3 -m venv otvp-env
 source otvp-env/bin/activate
 
-# 2. Install dependencies
-pip install -r requirements.txt
+# 2. Install the package (canonical: uses pyproject.toml)
+pip install -e .
+# ...or with dev tooling (pytest, ruff) and Supabase support:
+# pip install -e ".[dev,supabase]"
 
 # 3. Configure AWS credentials
 export AWS_PROFILE=otvp-test
@@ -62,3 +64,21 @@ Collect (boto3) → Sign (Ed25519) → Store (Merkle) → Evaluate → Claim →
 ```
 
 Only two runtime dependencies: `cryptography` + `boto3`.
+
+## The Agent Suite
+
+This runner (`run_agent.py`) is one of **24 control agents** — 11 for AWS and 13
+for Supabase. All AWS runners share the same flags via `otvp_agent.cli.run_cli`
+and emit the same trust-envelope format. See [CLAUDE.md](CLAUDE.md) for the full
+control-to-runner inventory and SOC 2 mappings.
+
+## Tests
+
+The core (crypto, Merkle proofs, claims, envelopes, CLI) has a deterministic,
+AWS-free test suite. CI runs lint + tests on Python 3.9/3.11/3.12.
+
+```bash
+pip install -e ".[dev]"
+pytest -q
+ruff check .
+```

@@ -451,7 +451,7 @@ class SupabaseMFAAgent:
         print("  OTVP Supabase Agent: MFA Enrollment")
         print(f"  Project: {project_ref}")
         print(f"  Subject: {subject}")
-        print(f"  Data sources: ", end="")
+        print("  Data sources: ", end="")
         sources = []
         if self.api:
             sources.append("Management API")

@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "otvp-agent"
+version = "0.1.0"
+description = "Reference implementation of the Open Transparency Verification Platform — autonomous agents that audit cloud infrastructure and emit signed trust envelopes."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Killswitch Advisory" }]
+keywords = ["security", "compliance", "soc2", "aws", "supabase", "audit", "trust-envelope"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "cryptography>=41.0.0",
+    "boto3>=1.28.0",
+]
+
+[project.optional-dependencies]
+# Supabase agents need direct Postgres connectivity.
+supabase = ["psycopg2-binary>=2.9.0"]
+# Tooling for development and CI.
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["otvp_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+# Pyflakes (F) + a pragmatic subset of pycodestyle (E). Errors only, no style nags.
+select = ["E", "F"]
+ignore = [
+    "E501",  # line length is enforced loosely; long evidence strings are fine
+    "E741",  # ambiguous variable names appear in short AWS loops
+    "E701",  # compact one-statement-per-line style is used deliberately in runners
+    "E702",  # ditto (semicolon-separated compact statements)
+    # F841 (unused local) is deferred, not waived: there are 6 dead assignments
+    # (e.g. run_mfa_agent.py, run_vuln_agent.py) that may be latent bugs. They are
+    # called out in review; re-enable F841 once triaged so CI catches new ones.
+    "F841",
+]
