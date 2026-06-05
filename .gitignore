@@ -1,3 +1,9 @@
 otvp-env/
 __pycache__/
+.env
+*.log
+
+# Trust envelope outputs ARE versioned artifacts (see CLAUDE.md), so they must
+# be re-included even though we ignore other stray JSON files.
 *.json
+!trust_envelope_*.json

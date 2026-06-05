@@ -109,17 +109,23 @@ class S3EncryptionCollector(Collector):
                     bucket_key = False
                     is_kms = False
 
+                # Any default SSE (AES256/SSE-S3 or aws:kms) counts as encrypted
+                # at rest, consistent with the RDS/EBS collectors. KMS-vs-SSE-S3
+                # is retained in metadata for callers that require KMS.
+                is_encrypted = algo != "None"
+
                 evidence_items.append(
                     self.observe(
                         resource=f"arn:aws:s3:::{bucket_name}",
                         property="ServerSideEncryption",
-                        value=is_kms,  # True = KMS (strong), False = SSE-S3 or none
+                        value=is_encrypted,  # True = any SSE; see is_kms in metadata
                         expected=True,
                         metadata={
                             "bucket_name": bucket_name,
                             "algorithm": algo,
                             "kms_key_id": kms_key,
                             "bucket_key_enabled": bucket_key,
+                            "is_kms": is_kms,
                         },
                         api="s3:GetBucketEncryption",
                         region=region,
@@ -217,8 +223,9 @@ class AWSEncryptionAgent:
         return cls(agent=agent, region=region)
 
     async def run(self, subject: str = "killswitch-advisory",
-                  relying_party: str | None = None) -> None:
-        ctx = CollectionContext(environment="test", region=self.region)
+                  relying_party: str | None = None,
+                  environment: str = "production") -> None:
+        ctx = CollectionContext(environment=environment, region=self.region)
 
         print("=" * 70)
         print("  OTVP Reference Agent: AWS Encryption at Rest")
@@ -263,7 +270,7 @@ class AWSEncryptionAgent:
             opinion=result.assessment,
             caveats=result.caveats,
             scope=ClaimScope(
-                environment="test",
+                environment=environment,
                 services=["RDS", "S3", "EBS"],
                 regions=[self.region],
             ),
@@ -322,12 +329,15 @@ def main():
                         help="Subject organization name")
     parser.add_argument("--relying-party", default=None,
                         help="Relying party organization name")
+    parser.add_argument("--environment", default=os.environ.get("OTVP_ENVIRONMENT", "production"),
+                        help="Environment scope for the claim (default: production)")
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
     agent = AWSEncryptionAgent.create(region=args.region)
-    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party))
+    asyncio.run(agent.run(subject=args.subject, relying_party=args.relying_party,
+                          environment=args.environment))
 
 
 if __name__ == "__main__":

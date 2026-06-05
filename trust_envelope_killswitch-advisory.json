@@ -1,0 +1,96 @@
+{
+  "envelope_id": "te-bb24a4c017b1",
+  "schema_version": "1.0",
+  "generated_at": "2026-06-05T21:21:00.777067+00:00",
+  "valid_until": "2026-06-05T22:21:00.777067+00:00",
+  "ttl_seconds": 3600,
+  "subject": {
+    "organization": "killswitch-advisory",
+    "otvp_id": "otvp:org:killswitch-advisory",
+    "environment": "production"
+  },
+  "relying_party": null,
+  "query_ref": null,
+  "disclosure_level": "claims_only",
+  "claims": [
+    {
+      "claim_id": "cl-836166f27b99",
+      "domain": "data_protection.encryption.at_rest",
+      "assertion": "All production storage resources are encrypted at rest",
+      "result": "SATISFIED",
+      "confidence": 1.0,
+      "evidence_refs": [
+        "ev-d85ddeffc685",
+        "ev-48771b05d423",
+        "ev-4f52e01eb44b",
+        "ev-248e2d0c2c05",
+        "ev-007b5043c527",
+        "ev-e886d952a22b",
+        "ev-97d544308035",
+        "ev-5565c3f4c9c7",
+        "ev-868052751322",
+        "ev-a4549267dcaf",
+        "ev-4a8b624f5736",
+        "ev-fc22e267c808",
+        "ev-a2e9a18bd7b4",
+        "ev-6b02c53b43de",
+        "ev-090fd19db693",
+        "ev-b4cf1b81d943",
+        "ev-61759c7e6c0d",
+        "ev-2c6c3bbbecfa",
+        "ev-911dcd1ada4b",
+        "ev-b3f476bef65d",
+        "ev-b35d4bfb7056",
+        "ev-afeebaa1c713",
+        "ev-2e8929d2994c",
+        "ev-2f20bfab6b74"
+      ],
+      "evidence_count": 24,
+      "opinion": {
+        "assessment": "All 24 resource(s) verified: encryption_enabled = True. 100% of population scanned.",
+        "context": null,
+        "caveats": [],
+        "recommendations": []
+      },
+      "scope": {
+        "environment": "production",
+        "services": [
+          "RDS",
+          "S3",
+          "EBS"
+        ],
+        "regions": [
+          "us-east-1"
+        ],
+        "accounts": [],
+        "exclusions": []
+      },
+      "valid_from": "2026-06-05T21:21:00.776806+00:00",
+      "ttl_seconds": 3600,
+      "agent_id": "aws-encryption-agent-v1",
+      "agent_version": "1.0.0",
+      "agent_certification": null,
+      "signature": "IWL8OxEbqIo888ACIIHE8IxA4i6vNd5mfyRSvLf6bTkLEaP3caMRAmBpTv9JypLOdFfotLx8+jDEZYEeDPc/Cw=="
+    }
+  ],
+  "evidence_summary": {
+    "total_items": 24,
+    "merkle_root": "b7aea20189068d7a790a70e60c74b559eb195025f3a0609361bf5891af189e58",
+    "collection_window_start": "2026-06-05T21:20:48.313437+00:00",
+    "collection_window_end": "2026-06-05T21:21:00.262139+00:00",
+    "domains_covered": [
+      "data_protection.encryption.at_rest"
+    ]
+  },
+  "composite_level": "VERIFIED",
+  "domain_scores": {
+    "data_protection.encryption": {
+      "level": "VERIFIED",
+      "confidence": 1.0,
+      "claims_satisfied": 1,
+      "claims_total": 1
+    }
+  },
+  "signer_id": "aws-encryption-agent-v1",
+  "signature": "iNXt2EASjq0gJ5xBVDj3ouOeW4kuzGFC4pGIhl7YfAOFicDQpQ9JvyuYRVaVQo8yUD8t+sbQAxWKs4aayKisAw=="
+}
